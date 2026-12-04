@@ -49,10 +49,10 @@ Le tableau de bord affiche le score, le niveau, le combo et les vies restantes.
 
 Après une partie, saisis un pseudo pour enregistrer le résultat. Sans configuration de classement mondial, les meilleurs scores sont conservés dans le navigateur utilisé ; ils ne sont donc pas partagés entre appareils.
 
-L'inscription, la connexion et le classement mondial nécessitent une configuration Supabase par l'équipe qui héberge le jeu. Sur le site actuellement publié, ces paramètres ne sont pas renseignés : la création de compte et l'envoi de scores au classement mondial ne sont donc pas disponibles.
+L'inscription, la connexion et le classement mondial nécessitent une configuration Neon par l'équipe qui héberge le jeu. Sur le site actuellement publié, ces paramètres peuvent ne pas être renseignés : la création de compte et l'envoi de scores au classement mondial ne sont alors pas disponibles.
 
 ## En cas de problème
 
 - Si le jeu ne démarre pas, recharge la page ou essaie avec un navigateur récent.
-- Si les comptes ou le classement mondial sont indisponibles, tu peux quand même jouer : ces fonctions dépendent de la configuration Supabase.
+- Si les comptes ou le classement mondial sont indisponibles, tu peux quand même jouer : ces fonctions dépendent de la configuration Neon.
 - Si le son ne se lance pas, vérifie que le bouton **Son** est activé et que le navigateur n'a pas bloqué le son de la page.

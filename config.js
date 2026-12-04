@@ -1,4 +1,3 @@
 window.DOM_BREAKER_CONFIG = {
-  supabaseUrl: import.meta.env.VITE_SUPABASE_URL || "",
-  supabaseAnonKey: import.meta.env.VITE_SUPABASE_ANON_KEY || "",
+  neonUrl: (import.meta.env.VITE_NEON_URL || "").trim(),
 };

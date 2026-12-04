@@ -11,7 +11,7 @@ The site being “broken” is only part of the game. It does not inspect, modif
 - Make a classic arcade game immediately understandable to first-time players.
 - Give the “Casse-site” challenge a web-development theme without requiring programming knowledge.
 - Make short play sessions possible for event visitors and judges.
-- Offer optional accounts and a shared ranking when the Supabase backend is configured.
+- Offer optional accounts and a shared ranking when the Neon backend is configured.
 - Keep the game playable without an account or backend connection.
 
 ## Main screen
@@ -22,7 +22,7 @@ The single-page interface contains:
 2. **Introduction** — a short explanation of the fragile fictional website and its 20-level campaign.
 3. **Game panel** — the Canvas play area, start/pause controls, sound toggle, and live score, level, combo, and remaining lives.
 4. **Score entry** — shown after a win or loss. Guests can enter a nickname; authenticated players submit under their account name.
-5. **Leaderboard** — the local top scores when offline, or the public global ranking when Supabase is configured.
+5. **Leaderboard** — the local top scores when offline, or the public global ranking when Neon is configured.
 6. **Account dialog** — sign-in, registration, password recovery, and authenticated password change.
 7. **Error notifications** — accessible, dismissible messages for validation, account, storage, and network errors.
 
@@ -58,19 +58,19 @@ Players can start immediately without signing in. At the end of a game, they ent
 
 ### Account registration and sign-in
 
-When configured, Supabase Auth provides email/password registration and sign-in. Registration asks for a display name and password confirmation. Passwords must meet the form’s minimum length, and display names are validated before submission. The application stores the returned session in browser local storage and refreshes it when it is close to expiry.
+When configured, Neon Managed Better Auth provides email/password registration and sign-in. Registration asks for a display name and password confirmation. Passwords must meet the form’s minimum length, and display names are validated before submission. The SDK keeps the session; a local copy of the user identity is stored for account-scoped local scores.
 
-Supabase can send email-confirmation and password-recovery links. The recovery link returns to the application, where the player can choose a new password. Signed-in players can also change their password from the account dialog.
+Neon can send password-recovery links. The recovery link returns to the application, where the player can choose a new password. Signed-in players can also change their password from the account dialog (current password required).
 
 ### Score submission and ranking
 
-An authenticated player’s finished score is saved locally first, then submitted to Supabase with the authenticated user ID. The global ranking shows up to ten players, with only each account’s best score displayed. The signed-in player can also see their own personal best, including when it is not in the top ten.
+An authenticated player’s finished score is saved locally first, then submitted through the Neon Data API. The user ID is taken from the authenticated session (`auth.uid()`), not from an arbitrary client-supplied identity. The global ranking shows up to ten players, with only each account’s best score displayed. The signed-in player can also see their own personal best, including when it is not in the top ten.
 
 If the backend is unavailable, the application reports the issue and retains a local copy of the score where possible.
 
 ## Data and security
 
-The Supabase schema in [`supabase-schema.sql`](supabase-schema.sql) defines `public.leaderboard_scores` with a user ID, display name, score, level reached, and creation time.
+The Neon schema in [`neon-schema.sql`](neon-schema.sql) defines `public.leaderboard_scores` with a user ID, display name, score, level reached, and creation time.
 
 - Row-level security lets authenticated players read and insert only their own rows.
 - The insert policy checks that the submitted user ID matches the authenticated user and validates the name, score, and level ranges.
@@ -78,17 +78,17 @@ The Supabase schema in [`supabase-schema.sql`](supabase-schema.sql) defines `pub
 - `get_my_best_score()` reads the authenticated user’s personal best through the row-level security policy.
 - Local score storage uses a separate key for each signed-in user; guest scores use a guest key.
 
-The browser uses only the public Supabase anon/publishable key. A `service_role` or secret key must never be embedded in the site. Authentication and row ownership are checked by Supabase, but the game itself does not send a server-verifiable play record. A technically capable player could manipulate client-side scores, so this leaderboard is suitable for a fun event rather than a high-stakes competition.
+The browser uses only the public HTTPS Neon URL (`VITE_NEON_URL`). A Postgres password or `postgres://` connection string must never be embedded in the site. Authentication and row ownership are checked by Neon Auth and RLS, but the game itself does not send a server-verifiable play record. A technically capable player could manipulate client-side scores, so this leaderboard is suitable for a fun event rather than a high-stakes competition.
 
 ## Technical architecture
 
 - **React 19 and Vite 7** build and serve the single-page interface.
 - **`src/App.jsx`** defines the page structure and accessible HTML controls.
 - **`src/main.jsx`** mounts the React application.
-- **`game.js`** implements Canvas rendering, collision and level progression, input, audio feedback, local scores, Supabase Auth requests, and leaderboard requests.
+- **`game.js`** implements Canvas rendering, collision and level progression, input, audio feedback, local scores, Neon Auth requests, and leaderboard requests.
 - **`src/styles.css`** contains the visual design, responsive layout, and component states.
-- **`config.js`** exposes the build-time `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` values to the client.
-- **`supabase-schema.sql`** defines the database table, row-level security policies, and leaderboard RPC functions.
+- **`config.js`** exposes the build-time `VITE_NEON_URL` database URL to the client; the SDK derives the Auth and Data API URLs.
+- **`neon-schema.sql`** defines the database table, row-level security policies, and leaderboard RPC functions.
 - **`.github/workflows/deploy-pages.yml`** builds the site and deploys `dist/` to GitHub Pages when changes are pushed to `main`.
 
 The app does not use a game engine or physics package; the paddle, ball, bricks, particles, and collision handling are implemented directly in Canvas and JavaScript.
@@ -104,8 +104,8 @@ npm run dev
 
 Create a production build with `npm run build`.
 
-To enable accounts and global scores, create a Supabase project, enable email authentication, execute [`supabase-schema.sql`](supabase-schema.sql), set the project’s allowed redirect URLs, and provide the project URL and public anon/publishable key as `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. For GitHub Pages, these values are configured as repository Actions secrets and are read during the build.
+To enable accounts and global scores, create a Neon project, enable Managed Better Auth and the Data API, execute [`neon-schema.sql`](neon-schema.sql), add the application URL to Neon Auth’s trusted domains, and provide the HTTPS database URL (without credentials) as `VITE_NEON_URL`. For GitHub Pages, configure it as a repository Actions secret; it is read during the build.
 
 ## Current deployment status
 
-The application is hosted at <https://hajjaji-collab.github.io/casse-sik/>. The game and local leaderboard work without Supabase. Until a Supabase project is connected and the build variables are configured, production registration, sign-in, password recovery, score submission, and the global leaderboard are unavailable. See [`HANDOFF.md`](HANDOFF.md) for the setup handoff and [`README.md`](README.md) for the setup walkthrough.
+The application is hosted at <https://hajjaji-collab.github.io/casse-sik/>. The game and local leaderboard work without Neon. Until a Neon project is connected and `VITE_NEON_URL` is configured for the build, production registration, sign-in, password recovery, score submission, and the global leaderboard are unavailable. See [`HANDOFF.md`](HANDOFF.md) for the setup handoff and [`README.md`](README.md) for the setup walkthrough.

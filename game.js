@@ -1,3 +1,6 @@
+import { createClient } from "@neon/neon-js";
+import { isAuthError } from "@neon/neon-js/auth";
+
 (() => {
   "use strict";
 
@@ -62,6 +65,8 @@
   const authAccountMessage = document.querySelector("#auth-account-message");
   const authChangePasswordOpenButton = document.querySelector("#auth-change-password-open-button");
   const authChangePasswordForm = document.querySelector("#auth-change-password-form");
+  const authCurrentPasswordField = document.querySelector("#auth-current-password-field");
+  const authCurrentPassword = document.querySelector("#auth-current-password");
   const authNewPassword = document.querySelector("#auth-new-password");
   const authNewPasswordConfirm = document.querySelector("#auth-new-password-confirm");
   const authChangePasswordMessage = document.querySelector("#auth-change-password-message");
@@ -89,10 +94,18 @@
   let recoveryFormVisible = false;
   let changePasswordFormVisible = false;
   let authRequestInFlight = false;
+  let passwordResetToken = "";
   const onlineConfig = window.DOM_BREAKER_CONFIG || {};
-  const supabaseUrl = typeof onlineConfig.supabaseUrl === "string" ? onlineConfig.supabaseUrl.replace(/\/+$/, "") : "";
-  const supabaseAnonKey = typeof onlineConfig.supabaseAnonKey === "string" ? onlineConfig.supabaseAnonKey.trim() : "";
-  const hasOnlineLeaderboard = Boolean(supabaseUrl && supabaseAnonKey);
+  const neonUrl = String(import.meta.env.VITE_NEON_URL || onlineConfig.neonUrl || "").replace(/\/+$/, "");
+  let neonClient = null;
+  if (neonUrl) {
+    try {
+      neonClient = createClient(neonUrl, { auth: { allowAnonymous: true } });
+    } catch (error) {
+      console.error("Could not initialize Neon.", error);
+    }
+  }
+  const hasOnlineLeaderboard = Boolean(neonClient);
 
   function showError(message) {
     if (!message) return;
@@ -390,18 +403,18 @@
     });
   }
 
-  function supabaseHeaders(accessToken = supabaseAnonKey) {
-    return {
-      apikey: supabaseAnonKey,
-      Authorization: `Bearer ${accessToken}`,
-      "Content-Type": "application/json",
-    };
+  function authErrorMessage(error) {
+    if (!error) return "La requête de compte a échoué.";
+    if (typeof error === "string") return error;
+    if (isAuthError(error) || error.message) return error.message;
+    return "La requête de compte a échoué.";
   }
 
   function authDisplayName(user = authSession && authSession.user) {
     const metadataName = user && user.user_metadata && user.user_metadata.display_name;
+    const profileName = user && user.name;
     const emailName = user && typeof user.email === "string" ? user.email.split("@")[0] : "";
-    const candidate = String(metadataName || emailName || "Player")
+    const candidate = String(profileName || metadataName || emailName || "Player")
       .replace(/[^\p{L}\p{N}_ -]/gu, "")
       .trim()
       .slice(0, 16);
@@ -425,27 +438,34 @@
   }
 
   function updateAccountUi() {
-    const authenticated = Boolean(authSession && authSession.access_token);
+    const authenticated = Boolean(authSession && authSession.user && authSession.user.id);
+    const resettingPassword = Boolean(passwordResetToken);
     authIndicator.textContent = authenticated ? `Connecté·e : ${authDisplayName()}` : "Invité·e";
     authAccountOpenButton.hidden = !authenticated;
     authOpenButton.hidden = authenticated;
     authSignoutButton.hidden = !authenticated;
     authTabs.forEach((tab) => {
-      tab.hidden = authenticated || recoveryFormVisible;
+      tab.hidden = authenticated || recoveryFormVisible || resettingPassword;
     });
-    authForm.hidden = authenticated || recoveryFormVisible;
-    authRecoveryForm.hidden = authenticated || !recoveryFormVisible;
-    authRecoveryOpenButton.hidden = authenticated || authMode !== "login" || recoveryFormVisible;
-    authAccountPanel.hidden = !authenticated || changePasswordFormVisible;
-    authChangePasswordForm.hidden = !authenticated || !changePasswordFormVisible;
+    authForm.hidden = authenticated || recoveryFormVisible || resettingPassword;
+    authRecoveryForm.hidden = authenticated || resettingPassword || !recoveryFormVisible;
+    authRecoveryOpenButton.hidden = authenticated || resettingPassword || authMode !== "login" || recoveryFormVisible;
+    authAccountPanel.hidden = !authenticated || changePasswordFormVisible || resettingPassword;
+    authChangePasswordForm.hidden = !((authenticated && changePasswordFormVisible) || resettingPassword);
     authRecoverySubmit.disabled = !hasOnlineLeaderboard || authRequestInFlight;
     authChangePasswordSubmit.disabled = !hasOnlineLeaderboard || authRequestInFlight;
+    if (authCurrentPasswordField) {
+      authCurrentPasswordField.hidden = Boolean(passwordResetToken);
+    }
+    if (authCurrentPassword) {
+      authCurrentPassword.required = !passwordResetToken && changePasswordFormVisible;
+    }
     if (authenticated) {
       authMessage.textContent = "";
     } else if (!hasOnlineLeaderboard) {
       authSubmitButton.disabled = true;
       authMessage.textContent = "Inscription indisponible : le service de comptes n'est pas configuré. Le jeu reste accessible sans compte.";
-      authRecoveryMessage.textContent = "La réinitialisation nécessite aussi la configuration Supabase.";
+      authRecoveryMessage.textContent = "La réinitialisation nécessite aussi la configuration Neon.";
     } else {
       authSubmitButton.disabled = authRequestInFlight;
       if (authMessage.textContent.startsWith("La connexion et l'inscription nécessitent")) {
@@ -459,6 +479,7 @@
     authMode = mode;
     recoveryFormVisible = false;
     changePasswordFormVisible = false;
+    passwordResetToken = "";
     authTitle.textContent = mode === "register" ? "Créer un compte" : "Connexion";
     authNameField.hidden = mode !== "register";
     authConfirmField.hidden = mode !== "register";
@@ -500,6 +521,7 @@
 
   function cancelPasswordChange() {
     changePasswordFormVisible = false;
+    passwordResetToken = "";
     authChangePasswordForm.reset();
     authChangePasswordMessage.textContent = "";
     updateAccountUi();
@@ -508,14 +530,7 @@
   function readStoredAuthSession() {
     try {
       const saved = JSON.parse(window.localStorage.getItem(AUTH_SESSION_KEY) || "null");
-      if (
-        saved &&
-        typeof saved.access_token === "string" &&
-        typeof saved.refresh_token === "string" &&
-        Number.isFinite(saved.expires_at) &&
-        saved.user &&
-        typeof saved.user.id === "string"
-      ) {
+      if (saved && saved.user && typeof saved.user.id === "string") {
         return saved;
       }
       return null;
@@ -527,21 +542,26 @@
   }
 
   function persistAuthSession(payload) {
-    if (
-      !payload ||
-      typeof payload.access_token !== "string" ||
-      typeof payload.refresh_token !== "string" ||
-      !payload.user ||
-      typeof payload.user.id !== "string"
-    ) {
-      throw new Error("Supabase n'a pas renvoyé une session de connexion complète.");
+    const session = payload && payload.session ? payload.session : payload;
+    const user = (payload && payload.user) || (session && session.user);
+    if (!user || typeof user.id !== "string") {
+      throw new Error("Le service de compte n'a pas renvoyé une session de connexion complète.");
     }
-    const expiresIn = Number(payload.expires_in);
+    const expiresAtRaw = Number(session && session.expires_at);
+    const expiresAt = Number.isFinite(expiresAtRaw)
+      ? (expiresAtRaw > 1e12 ? expiresAtRaw : expiresAtRaw * 1000)
+      : Date.now() + 3600 * 1000;
     authSession = {
-      access_token: payload.access_token,
-      refresh_token: payload.refresh_token,
-      expires_at: Date.now() + (Number.isFinite(expiresIn) && expiresIn > 0 ? expiresIn : 3600) * 1000,
-      user: payload.user,
+      access_token: session && typeof session.access_token === "string" ? session.access_token : "",
+      expires_at: expiresAt,
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        user_metadata: {
+          display_name: user.name || (user.user_metadata && user.user_metadata.display_name) || "",
+        },
+      },
     };
     try {
       window.localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(authSession));
@@ -564,141 +584,71 @@
     updateAccountUi();
   }
 
-  async function parseSupabaseAuthResponse(response) {
-    const responseText = await response.text();
-    let responseBody = {};
-    if (responseText) {
-      try {
-        responseBody = JSON.parse(responseText);
-      } catch (error) {
-        throw new Error("Le service de compte a renvoyé une réponse illisible.");
-      }
-    }
-    if (!response.ok) {
-      throw new Error(
-        responseBody.msg ||
-        responseBody.message ||
-        responseBody.error_description ||
-        responseBody.error ||
-        `La requête de compte a échoué (${response.status}).`,
-      );
-    }
-    return responseBody;
-  }
-
-  async function supabaseAuthRequest(path, body, accessToken = supabaseAnonKey, method = "POST") {
-    const response = await fetch(`${supabaseUrl}${path}`, {
-      method,
-      headers: supabaseHeaders(accessToken),
-      body: JSON.stringify(body),
-    });
-    return parseSupabaseAuthResponse(response);
-  }
-
-  async function supabaseAuthGet(path, accessToken = supabaseAnonKey) {
-    const response = await fetch(`${supabaseUrl}${path}`, {
-      headers: supabaseHeaders(accessToken),
-    });
-    return parseSupabaseAuthResponse(response);
-  }
-
-  async function refreshAuthSession() {
-    if (!authSession || !authSession.refresh_token) {
+  async function restoreAuthSession() {
+    if (!neonClient) throw new Error("Le service de comptes n'est pas configuré.");
+    const { data } = await neonClient.auth.getSession();
+    const session = data && data.session;
+    const user = (data && data.user) || (session && session.user);
+    if (!session || !user) {
       throw new Error("La session a expiré. Reconnecte-toi.");
     }
-    const refreshed = await supabaseAuthRequest(
-      "/auth/v1/token?grant_type=refresh_token",
-      { refresh_token: authSession.refresh_token },
-    );
-    persistAuthSession(refreshed);
-    return authSession.access_token;
+    persistAuthSession({ session, user });
+    return session;
   }
 
-  async function validAccessToken() {
-    if (!authSession) throw new Error("Connecte-toi pour envoyer ton score au classement mondial.");
-    if (authSession.expires_at <= Date.now() + 30000) {
-      try {
-        return await refreshAuthSession();
-      } catch (error) {
-        clearAuthSession();
-        throw error;
-      }
+  async function requireAuthSession() {
+    try {
+      return await restoreAuthSession();
+    } catch (error) {
+      clearAuthSession();
+      throw error;
     }
-    return authSession.access_token;
   }
 
-  function readPasswordRecoveryLink() {
+  function readPasswordResetToken() {
     const query = new URLSearchParams(window.location.search);
     const hash = new URLSearchParams(window.location.hash.slice(1));
-    if ((query.get("type") || hash.get("type")) !== "recovery") return null;
-
-    const tokenHash = query.get("token_hash") || hash.get("token_hash");
-    const accessToken = hash.get("access_token");
-    const refreshToken = hash.get("refresh_token");
-    window.history.replaceState({}, "", window.location.pathname);
-
-    if (tokenHash) return { tokenHash };
-    if (accessToken && refreshToken) {
-      return {
-        accessToken,
-        refreshToken,
-        expiresIn: hash.get("expires_in"),
-      };
+    const token = query.get("token") || hash.get("token");
+    const errorDescription = query.get("error_description") || hash.get("error_description");
+    if (errorDescription || token) {
+      window.history.replaceState({}, "", window.location.pathname);
     }
-    return { invalid: true };
-  }
-
-  async function resolvePasswordRecoverySession(recoveryLink) {
-    if (recoveryLink.tokenHash) {
-      return supabaseAuthRequest("/auth/v1/verify", {
-        type: "recovery",
-        token_hash: recoveryLink.tokenHash,
-      });
-    }
-    if (recoveryLink.accessToken && recoveryLink.refreshToken) {
-      const user = await supabaseAuthGet("/auth/v1/user", recoveryLink.accessToken);
-      return {
-        access_token: recoveryLink.accessToken,
-        refresh_token: recoveryLink.refreshToken,
-        expires_in: recoveryLink.expiresIn,
-        user,
-      };
-    }
-    throw new Error("Le lien de réinitialisation est incomplet ou invalide.");
+    if (errorDescription) throw new Error(errorDescription);
+    return token || "";
   }
 
   async function initializeAuth() {
-    if (hasOnlineLeaderboard) {
-      const recoveryLink = readPasswordRecoveryLink();
-      if (recoveryLink) {
-        try {
-          const recoverySession = await resolvePasswordRecoverySession(recoveryLink);
+    if (hasOnlineLeaderboard && neonClient) {
+      try {
+        const resetToken = readPasswordResetToken();
+        if (resetToken) {
+          passwordResetToken = resetToken;
           changePasswordFormVisible = true;
-          persistAuthSession(recoverySession);
-          authAccountMessage.textContent = "Lien vérifié. Choisis maintenant un nouveau mot de passe.";
           authChangePasswordMessage.textContent = "Ton lien est valide. Enregistre ton nouveau mot de passe.";
-          showAuthDialog();
-        } catch (error) {
-          console.error("Could not verify the password recovery link.", error);
-          recoveryFormVisible = true;
-          authTitle.textContent = "Lien de réinitialisation invalide";
           updateAccountUi();
-          authRecoveryMessage.textContent = `${error.message} Demande un nouveau lien pour continuer.`;
-          showError(error.message);
           showAuthDialog();
-        }
-      } else {
-        authSession = readStoredAuthSession();
-        if (authSession && authSession.expires_at <= Date.now() + 30000) {
+        } else {
           try {
-            await refreshAuthSession();
+            await restoreAuthSession();
           } catch (error) {
-            console.error("Could not refresh the account session.", error);
-            clearAuthSession();
-            authMessage.textContent = "Ta session a expiré. Connecte-toi à nouveau.";
-            showError("Ta session a expiré. Connecte-toi à nouveau.");
+            if (readStoredAuthSession()) {
+              console.error("Could not refresh the account session.", error);
+              clearAuthSession();
+              authMessage.textContent = "Ta session a expiré. Connecte-toi à nouveau.";
+              showError("Ta session a expiré. Connecte-toi à nouveau.");
+            } else {
+              clearAuthSession();
+            }
           }
         }
+      } catch (error) {
+        console.error("Could not verify the password recovery link.", error);
+        recoveryFormVisible = true;
+        authTitle.textContent = "Lien de réinitialisation invalide";
+        updateAccountUi();
+        authRecoveryMessage.textContent = `${authErrorMessage(error)} Demande un nouveau lien pour continuer.`;
+        showError(authErrorMessage(error));
+        showAuthDialog();
       }
     }
     updateAccountUi();
@@ -736,13 +686,13 @@
     authMessage.textContent = authMode === "register" ? "Création du compte…" : "Connexion…";
     try {
       if (authMode === "register") {
-        const result = await supabaseAuthRequest("/auth/v1/signup", {
+        const result = await neonClient.auth.signUp.email({
           email,
           password,
-          data: { display_name: displayName },
+          name: displayName,
         });
-        if (result.access_token) {
-          persistAuthSession(result);
+        if (result.data && result.data.session) {
+          persistAuthSession(result.data);
           authDialog.close();
           await loadLeaderboard();
         } else {
@@ -751,18 +701,15 @@
           authMessage.textContent = "Compte créé. Vérifie ton e-mail, puis connecte-toi.";
         }
       } else {
-        const result = await supabaseAuthRequest("/auth/v1/token?grant_type=password", {
-          email,
-          password,
-        });
-        persistAuthSession(result);
+        const result = await neonClient.auth.signIn.email({ email, password });
+        persistAuthSession(result.data);
         authDialog.close();
         await loadLeaderboard();
       }
     } catch (error) {
       console.error("Account authentication failed.", error);
-      authMessage.textContent = error.message;
-      showError(error.message);
+      authMessage.textContent = authErrorMessage(error);
+      showError(authErrorMessage(error));
     } finally {
       authRequestInFlight = false;
       updateAccountUi();
@@ -791,15 +738,12 @@
     authRecoveryMessage.textContent = "Envoi du lien sécurisé…";
     try {
       const redirectTo = new URL("./", window.location.href).href;
-      await supabaseAuthRequest(
-        `/auth/v1/recover?redirect_to=${encodeURIComponent(redirectTo)}`,
-        { email },
-      );
+      await neonClient.auth.requestPasswordReset({ email, redirectTo });
       authRecoveryMessage.textContent = "Si cette adresse est associée à un compte, un lien de réinitialisation vient d'être envoyé.";
     } catch (error) {
       console.error("Could not send the password recovery email.", error);
-      authRecoveryMessage.textContent = error.message;
-      showError(error.message);
+      authRecoveryMessage.textContent = authErrorMessage(error);
+      showError(authErrorMessage(error));
     } finally {
       authRequestInFlight = false;
       updateAccountUi();
@@ -808,7 +752,7 @@
 
   async function handlePasswordChangeSubmit(event) {
     event.preventDefault();
-    if (!hasOnlineLeaderboard || !authSession) {
+    if (!hasOnlineLeaderboard || (!authSession && !passwordResetToken)) {
       authChangePasswordMessage.textContent = "Connecte-toi ou ouvre le lien sécurisé reçu par e-mail pour continuer.";
       showError(authChangePasswordMessage.textContent);
       return;
@@ -820,18 +764,39 @@
       authNewPasswordConfirm.focus();
       return;
     }
+    if (!passwordResetToken && (!authCurrentPassword || !authCurrentPassword.value)) {
+      authChangePasswordMessage.textContent = "Saisis ton mot de passe actuel pour continuer.";
+      showError(authChangePasswordMessage.textContent);
+      if (authCurrentPassword) authCurrentPassword.focus();
+      return;
+    }
 
     authRequestInFlight = true;
     authChangePasswordSubmit.disabled = true;
     authChangePasswordMessage.textContent = "Mise à jour du mot de passe…";
     try {
-      const accessToken = await validAccessToken();
-      await supabaseAuthRequest(
-        "/auth/v1/user",
-        { password: authNewPassword.value },
-        accessToken,
-        "PUT",
-      );
+      if (passwordResetToken) {
+        await neonClient.auth.resetPassword({
+          newPassword: authNewPassword.value,
+          token: passwordResetToken,
+        });
+        passwordResetToken = "";
+        try {
+          await restoreAuthSession();
+        } catch (error) {
+          console.error("Password reset succeeded without an automatic session.", error);
+          setAuthMode("login");
+          authMessage.textContent = "Mot de passe mis à jour. Connecte-toi avec le nouveau mot de passe.";
+          showAuthDialog();
+          return;
+        }
+      } else {
+        await requireAuthSession();
+        await neonClient.auth.changePassword({
+          newPassword: authNewPassword.value,
+          currentPassword: authCurrentPassword.value,
+        });
+      }
       authChangePasswordForm.reset();
       changePasswordFormVisible = false;
       authAccountMessage.textContent = "Mot de passe mis à jour.";
@@ -839,8 +804,8 @@
       updateAccountUi();
     } catch (error) {
       console.error("Could not update the account password.", error);
-      authChangePasswordMessage.textContent = error.message;
-      showError(error.message);
+      authChangePasswordMessage.textContent = authErrorMessage(error);
+      showError(authErrorMessage(error));
     } finally {
       authRequestInFlight = false;
       updateAccountUi();
@@ -851,14 +816,9 @@
     if (!authSession) return;
     let message = "Tu es déconnecté·e.";
     try {
-      const token = await validAccessToken();
-      const response = await fetch(`${supabaseUrl}/auth/v1/logout`, {
-        method: "POST",
-        headers: supabaseHeaders(token),
-      });
-      if (!response.ok) throw new Error(`La déconnexion distante a échoué (${response.status}).`);
+      await neonClient.auth.signOut();
     } catch (error) {
-      console.error("Could not revoke the Supabase session.", error);
+      console.error("Could not revoke the account session.", error);
       message = "Déconnecté·e sur cet appareil ; la session distante n'a pas pu être révoquée.";
       showError(message);
     }
@@ -876,17 +836,9 @@
     }
 
     try {
-      const accessToken = await validAccessToken();
-      const response = await fetch(
-        `${supabaseUrl}/rest/v1/rpc/get_my_best_score`,
-        {
-          method: "POST",
-          headers: supabaseHeaders(accessToken),
-          body: JSON.stringify({}),
-        },
-      );
-      if (!response.ok) throw new Error(`Impossible de charger tes scores (${response.status}).`);
-      const scores = await response.json();
+      await requireAuthSession();
+      const { data: scores, error } = await neonClient.rpc("get_my_best_score");
+      if (error) throw new Error(error.message || "Impossible de charger tes scores.");
       if (!Array.isArray(scores)) throw new Error("La réponse des scores personnels est invalide.");
       const best = scores[0];
       personalScore.textContent = best
@@ -905,21 +857,13 @@
       personalScore.hidden = true;
       renderLeaderboard(getLocalScores());
       leaderboardStatus.textContent = "Classement local";
-      leaderboardNote.textContent = "Pour partager les scores entre joueurs du monde entier, configure Supabase (voir README). En attendant, les résultats restent sur cet appareil.";
+      leaderboardNote.textContent = "Pour partager les scores entre joueurs du monde entier, configure Neon (voir README). En attendant, les résultats restent sur cet appareil.";
       return;
     }
 
     try {
-      const response = await fetch(
-        `${supabaseUrl}/rest/v1/rpc/get_global_leaderboard`,
-        {
-          method: "POST",
-          headers: supabaseHeaders(),
-          body: JSON.stringify({}),
-        },
-      );
-      if (!response.ok) throw new Error(`Leaderboard request failed (${response.status}).`);
-      const scores = await response.json();
+      const { data: scores, error } = await neonClient.rpc("get_global_leaderboard");
+      if (error) throw new Error(error.message || "Leaderboard request failed.");
       if (!Array.isArray(scores)) throw new Error("Leaderboard response was not a score list.");
       renderLeaderboard(scores);
       leaderboardStatus.textContent = "Classement mondial · en ligne";
@@ -955,13 +899,12 @@
       return;
     }
 
-    let accessToken = "";
     if (hasOnlineLeaderboard) {
       try {
-        accessToken = await validAccessToken();
+        await requireAuthSession();
       } catch (error) {
-        formStatus.textContent = error.message;
-        showError(error.message);
+        formStatus.textContent = authErrorMessage(error);
+        showError(authErrorMessage(error));
         return;
       }
     }
@@ -985,12 +928,12 @@
 
     if (hasOnlineLeaderboard) {
       try {
-        const response = await fetch(`${supabaseUrl}/rest/v1/leaderboard_scores`, {
-          method: "POST",
-          headers: { ...supabaseHeaders(accessToken), Prefer: "return=minimal" },
-          body: JSON.stringify({ ...entry, user_id: authSession.user.id }),
+        const { error } = await neonClient.from("leaderboard_scores").insert({
+          player_name: entry.player_name,
+          score: entry.score,
+          level_reached: entry.level_reached,
         });
-        if (!response.ok) throw new Error(`Score submission failed (${response.status}).`);
+        if (error) throw new Error(error.message || "Score submission failed.");
         formStatus.textContent = "Score envoyé au classement mondial !";
         leaderboardStatus.textContent = "Classement mondial · en ligne";
       } catch (error) {

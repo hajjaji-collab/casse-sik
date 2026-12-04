@@ -135,7 +135,7 @@ export default function App() {
           <li className="leaderboard-empty">Pas encore de score. Lance une partie et inscris-toi au classement !</li>
         </ol>
         <p className="personal-score" id="personal-score" hidden />
-        <p className="leaderboard-note" id="leaderboard-note">Pour le classement mondial, configure Supabase. Sans configuration, tes résultats restent sur cet appareil.</p>
+        <p className="leaderboard-note" id="leaderboard-note">Pour le classement mondial, configure Neon. Sans configuration, tes résultats restent sur cet appareil.</p>
       </section>
 
       <footer className="page-footer">
@@ -196,6 +196,10 @@ export default function App() {
 
         <form className="auth-change-password-form" id="auth-change-password-form" hidden>
           <p className="auth-section-copy">Choisis un nouveau mot de passe d'au moins 8 caractères.</p>
+          <div className="auth-field" id="auth-current-password-field">
+            <label htmlFor="auth-current-password">Mot de passe actuel</label>
+            <input id="auth-current-password" name="currentPassword" type="password" minLength="8" autoComplete="current-password" />
+          </div>
           <div className="auth-field">
             <label htmlFor="auth-new-password">Nouveau mot de passe</label>
             <input id="auth-new-password" name="newPassword" type="password" minLength="8" autoComplete="new-password" required />
