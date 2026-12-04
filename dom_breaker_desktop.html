@@ -1,0 +1,983 @@
+<!DOCTYPE html><html lang="fr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DOM BREAKER — Casse-site</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0066B3',
+        'on-primary': '#FFFFFF',
+        'primary-deep': '#004881',
+        'on-primary-deep': '#FFFFFF',
+        'primary-container': '#D3E4FF',
+        'on-primary-container': '#001C38',
+        'sky-accent': '#00658D',
+        'on-sky-accent': '#FFFFFF',
+        'sky-container': '#E4F3FF',
+        'on-sky-container': '#001E2D',
+        'surface': '#FFFFFF',
+        'on-surface': '#17324D',
+        'surface-pale': '#F3F8FC',
+        'on-surface-pale': '#17324D',
+        'surface-container': '#EAF1FF',
+        'on-surface-container': '#17324D',
+        'on-surface-muted': '#47607E',
+        'outline': '#AFC9EA',
+        'outline-strong': '#7993B2',
+        'success': '#00885D',
+        'on-success': '#060606',
+        'success-container': '#BEFFDB',
+        'on-success-container': '#002113',
+        'warning': '#B95E19',
+        'on-warning': '#060606',
+        'warning-container': '#FFEDE5',
+        'on-warning-container': '#321300',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#410002',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '14px',
+        'lg': '20px',
+        'xl': '28px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Montserrat"', 'sans-serif'],
+        'headline': ['"Montserrat"', 'sans-serif'],
+        'title': ['"Spline Sans"', 'sans-serif'],
+        'body': ['"Spline Sans"', 'sans-serif'],
+        'label': ['"Spline Sans"', 'sans-serif'],
+        'mono': ['"Space Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '44px', letterSpacing: '-0.75px', fontWeight: '800' }],
+        'display-lg-mobile': ['28px', { lineHeight: '32px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'mono-metric': ['20px', { lineHeight: '24px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'mono-tag': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '700' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800&amp;family=Space+Mono:wght@700&amp;family=Spline+Sans:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    .canvas-well {
+      background-color: #F3F8FC;
+      background-image: radial-gradient(#D3E4FF 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+    .overlay-scrim {
+      background: rgba(243, 248, 252, 0.86);
+      backdrop-filter: blur(6px);
+    }
+    .stage-shadow {
+      box-shadow: 0 18px 42px -12px rgba(0, 102, 179, 0.16), 0 4px 12px -4px rgba(23, 50, 77, 0.06);
+    }
+    [hidden] { display: none !important; }
+    @keyframes cardPop {
+      from { opacity: 0; transform: translateY(8px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes emblemBob {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-2px); }
+    }
+    .anim-card-pop { animation: cardPop 220ms cubic-bezier(0.2, 0, 0, 1); }
+    .anim-emblem { animation: emblemBob 3.2s ease-in-out infinite; }
+    .hud-pop { transition: transform 120ms ease-out; }
+    @media (prefers-reduced-motion: reduce) {
+      .anim-card-pop, .anim-emblem { animation: none !important; }
+    }
+  </style>
+</head>
+<body class="bg-surface-pale text-on-surface font-body antialiased selection:bg-primary-container selection:text-on-primary-container">
+
+  <div class="min-h-[1024px] flex flex-col items-center justify-center py-gutter-md px-gutter-lg gap-gutter-md" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Compact Game Header -->
+    <header class="w-full max-w-4xl flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-md">
+        <!-- Playful DOM-Brick Emblem -->
+        <div class="w-11 h-11 rounded-md bg-gradient-to-br from-primary to-primary-deep flex items-center justify-center shadow-md shrink-0" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 26 26" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="3" y="4" width="9" height="4.5" rx="1.5" fill="#FFFFFF"></rect>
+            <rect x="14" y="4" width="9" height="4.5" rx="1.5" fill="#D3E4FF"></rect>
+            <rect x="3" y="10.5" width="13" height="4.5" rx="1.5" fill="#D3E4FF"></rect>
+            <circle cx="20" cy="13" r="2.6" fill="#FFFFFF"></circle>
+            <rect x="7" y="19.5" width="12" height="3" rx="1.5" fill="#FFFFFF"></rect>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-gutter-sm">
+            <h1 class="font-display text-display-lg-mobile md:text-headline-lg text-on-surface tracking-tight" data-design-text-token="headline-lg">DOM BREAKER</h1>
+            <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-primary-container text-on-primary-container">
+              <span class="font-mono text-mono-tag" data-design-text-token="mono-tag">Casse-site</span>
+            </span>
+          </div>
+          <p class="font-body text-body-sm text-on-surface-muted text-pretty" data-design-text-token="body-sm">
+            Démolissez les balises d&#39;un site web brique par brique, sans laisser tomber la balle.
+          </p>
+        </div>
+      </div>
+
+      <!-- Unified Arcade HUD + Controls -->
+      <div class="flex items-center gap-gutter-sm shrink-0">
+        <div class="hidden sm:flex items-center gap-gutter-md bg-surface border border-outline rounded-md px-gutter-md py-gutter-xs shadow-sm">
+          <div class="flex items-baseline gap-gutter-xs">
+            <span class="font-label text-label-sm text-on-surface-muted uppercase" data-design-text-token="label-sm">Score</span>
+            <span id="hud-score" class="font-mono text-mono-metric text-on-surface tabular-nums" data-design-text-token="mono-metric">00 420</span>
+          </div>
+          <span class="h-5 w-px bg-outline" aria-hidden="true"></span>
+          <div class="flex items-baseline gap-gutter-xs">
+            <span class="font-label text-label-sm text-on-surface-muted uppercase" data-design-text-token="label-sm">Niv.</span>
+            <span id="hud-level" class="font-mono text-mono-metric text-primary tabular-nums" data-design-text-token="mono-metric">01/03</span>
+          </div>
+          <span class="h-5 w-px bg-outline" aria-hidden="true"></span>
+          <div id="hud-lives" class="flex items-center gap-gutter-xs" aria-label="3 vies restantes">
+            <span class="material-symbols-outlined text-primary" style="font-size: 20px; font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">favorite</span>
+            <span class="material-symbols-outlined text-primary" style="font-size: 20px; font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">favorite</span>
+            <span class="material-symbols-outlined text-primary" style="font-size: 20px; font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">favorite</span>
+          </div>
+        </div>
+
+        <button id="btn-sound" data-component-id="button-icon-sound" data-component-type="button" data-component-variant="icon" type="button" aria-label="Activer ou couper le son" aria-pressed="true" class="inline-flex items-center justify-center w-11 h-11 rounded-md bg-surface text-on-surface border border-outline shadow-sm hover:bg-surface-container hover:border-outline-strong active:translate-y-px focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-container transition duration-state-change ease-state-change">
+          <span id="icon-sound" class="material-symbols-outlined text-primary" aria-hidden="true">volume_up</span>
+        </button>
+
+        <button id="btn-pause" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Mettre en pause" class="inline-flex items-center justify-center w-11 h-11 rounded-md bg-surface text-on-surface border border-outline shadow-sm hover:bg-surface-container hover:border-outline-strong active:translate-y-px focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-container transition duration-state-change ease-state-change">
+          <span id="icon-pause" class="material-symbols-outlined text-primary" aria-hidden="true">pause</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Browser-Framed Game Arena -->
+    <main class="w-full max-w-4xl flex flex-col gap-gutter-sm">
+
+      <section data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface border border-outline rounded-lg p-gutter-sm stage-shadow">
+        <!-- Playful Fake Browser Chrome -->
+        <div class="flex items-center justify-between gap-gutter-md px-gutter-sm pb-gutter-sm">
+          <div class="flex items-center gap-gutter-xs" aria-hidden="true">
+            <span class="w-2.5 h-2.5 rounded-full bg-outline"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-primary-container"></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-primary"></span>
+          </div>
+          <div class="flex-1 max-w-md bg-surface-pale border border-outline rounded-full px-gutter-md py-gutter-xs flex items-center justify-center gap-gutter-xs">
+            <span class="material-symbols-outlined text-primary" style="font-size: 14px;" aria-hidden="true">public</span>
+            <span id="hud-level-name" class="font-mono text-mono-tag text-on-surface-muted" data-design-text-token="mono-tag">https://landing-page.demo — 20 briques</span>
+          </div>
+          <button id="btn-open-levels" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-surface-pale border border-outline hover:bg-surface-container text-on-surface focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-container transition duration-state-change">
+            <span class="material-symbols-outlined text-primary" style="font-size: 15px;" aria-hidden="true">layers</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Niveaux</span>
+          </button>
+        </div>
+
+        <div class="relative w-full aspect-[16/10] rounded-md border border-outline canvas-well overflow-hidden">
+          <canvas id="game-canvas" class="w-full h-full block cursor-pointer" width="880" height="550"></canvas>
+
+          <!-- Coherent Game State Overlays -->
+          <div id="game-overlay" class="overlay-scrim absolute inset-0 flex items-center justify-center p-gutter-lg transition duration-surface-enter ease-surface-enter">
+
+            <!-- START OVERLAY -->
+            <article id="overlay-start" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-surface border border-outline rounded-lg p-gutter-xl shadow-xl max-w-md w-full text-center flex flex-col items-center gap-gutter-md">
+              <div class="flex flex-col gap-gutter-xs">
+                <h2 class="font-display text-headline-md text-on-surface text-balance" data-design-text-token="headline-md">Cassez le site brique par brique</h2>
+                <p class="font-body text-body-md text-on-surface-muted text-pretty" data-design-text-token="body-md">
+                  Renvoyez la balle sur chaque balise <span class="font-mono text-mono-tag text-primary" data-design-text-token="mono-tag">&lt;nav&gt;</span>, <span class="font-mono text-mono-tag text-primary" data-design-text-token="mono-tag">&lt;hero&gt;</span> et <span class="font-mono text-mono-tag text-primary" data-design-text-token="mono-tag">&lt;card&gt;</span> pour nettoyer la page.
+                </p>
+              </div>
+
+              <button id="btn-start" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-12 px-gutter-lg py-3 rounded-md bg-gradient-to-b from-primary to-primary-deep border-b-4 border-primary-deep text-on-primary shadow-md hover:brightness-110 active:translate-y-px focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-container transition duration-state-change ease-state-change">
+                <span class="material-symbols-outlined" aria-hidden="true">play_arrow</span>
+                <span class="font-label text-label-lg" data-design-text-token="label-lg">Lancer la partie</span>
+              </button>
+
+              <div class="flex items-center justify-center gap-gutter-md pt-gutter-xs text-on-surface-muted">
+                <span class="inline-flex items-center gap-gutter-xs font-body text-body-sm" data-design-text-token="body-sm">
+                  <span class="material-symbols-outlined text-primary" style="font-size: 18px;" aria-hidden="true">keyboard</span>
+                  ← → ou Souris
+                </span>
+                <span class="text-outline" aria-hidden="true">•</span>
+                <span class="inline-flex items-center gap-gutter-xs font-body text-body-sm" data-design-text-token="body-sm">
+                  <span class="material-symbols-outlined text-primary" style="font-size: 18px;" aria-hidden="true">touch_app</span>
+                  Glisser sur mobile
+                </span>
+              </div>
+            </article>
+
+            <!-- PAUSED OVERLAY -->
+            <article id="overlay-paused" hidden data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-surface border border-outline rounded-lg p-gutter-xl shadow-xl max-w-md w-full text-center flex flex-col items-center gap-gutter-md">
+              <div class="w-12 h-12 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center">
+                <span class="material-symbols-outlined" aria-hidden="true">pause</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs">
+                <h2 class="font-headline text-headline-lg text-on-surface" data-design-text-token="headline-lg">Jeu en pause</h2>
+                <p class="font-body text-body-md text-on-surface-muted" data-design-text-token="body-md">
+                  Reprenez la démolition du DOM quand vous êtes prêt.
+                </p>
+              </div>
+              <div class="w-full bg-surface-pale border border-outline rounded-md px-gutter-md py-gutter-sm flex items-center justify-between">
+                <span class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Progression</span>
+                <span id="pause-summary" class="font-mono text-mono-tag text-on-surface tabular-nums" data-design-text-token="mono-tag">Niveau 01 · 00 420 pts</span>
+              </div>
+              <div class="w-full flex flex-col sm:flex-row items-center gap-gutter-sm">
+                <button id="btn-resume" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-12 px-gutter-lg py-3 rounded-md bg-gradient-to-b from-primary to-primary-deep text-on-primary shadow-md hover:brightness-110 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-container transition duration-state-change ease-state-change">
+                  <span class="font-label text-label-lg" data-design-text-token="label-lg">Reprendre</span>
+                </button>
+                <button id="btn-restart-pause" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-12 px-gutter-md py-3 rounded-md bg-surface text-on-surface border border-outline shadow-sm hover:bg-surface-container focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-container transition duration-state-change ease-state-change">
+                  <span class="font-label text-label-lg" data-design-text-token="label-lg">Recommencer</span>
+                </button>
+              </div>
+              <button id="btn-pause-levels" type="button" class="font-label text-label-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-container rounded-sm px-gutter-xs">
+                <span data-design-text-token="label-sm">Choisir un autre niveau</span>
+              </button>
+            </article>
+
+            <!-- LEVEL TRANSITION OVERLAY -->
+            <article id="overlay-level" hidden data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-surface border border-outline rounded-lg p-gutter-xl shadow-xl max-w-md w-full text-center flex flex-col items-center gap-gutter-md">
+              <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container">
+                <span class="font-label text-label-sm" data-design-text-token="label-sm">Page nettoyée !</span>
+              </span>
+              <div class="flex flex-col gap-gutter-xs">
+                <h2 class="font-headline text-headline-lg text-on-surface" data-design-text-token="headline-lg">Niveau 1 terminé</h2>
+                <p class="font-body text-body-md text-on-surface-muted" data-design-text-token="body-md">
+                  Cap sur le niveau suivant : <strong class="text-on-surface">E-commerce</strong> avec des briques renforcées.
+                </p>
+              </div>
+              <button id="btn-next-level" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-12 px-gutter-lg py-3 rounded-md bg-gradient-to-b from-primary to-primary-deep text-on-primary shadow-md hover:brightness-110 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-container transition duration-state-change ease-state-change">
+                <span class="font-label text-label-lg" data-design-text-token="label-lg">Niveau suivant</span>
+                <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+              </button>
+            </article>
+
+            <!-- WIN OVERLAY -->
+            <article id="overlay-win" hidden data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-surface border border-outline rounded-lg p-gutter-xl shadow-xl max-w-md w-full text-center flex flex-col items-center gap-gutter-md">
+              <div class="w-14 h-14 rounded-full bg-success-container text-on-success-container flex items-center justify-center">
+                <span class="material-symbols-outlined" style="font-size: 30px;" aria-hidden="true">emoji_events</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs">
+                <h2 class="font-headline text-headline-lg text-on-surface" data-design-text-token="headline-lg">Site entièrement démoli !</h2>
+                <p class="font-body text-body-md text-on-surface-muted" data-design-text-token="body-md">
+                  Bravo ! Vous avez pulvérisé tous les composants du DOM.
+                </p>
+              </div>
+              <div class="w-full bg-surface-pale border border-outline rounded-md px-gutter-md py-gutter-sm flex items-center justify-between">
+                <span class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Score final</span>
+                <span id="win-score" class="font-mono text-mono-metric text-primary tabular-nums" data-design-text-token="mono-metric">03 850</span>
+              </div>
+              <button id="btn-play-again-win" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-12 px-gutter-lg py-3 rounded-md bg-gradient-to-b from-primary to-primary-deep text-on-primary shadow-md hover:brightness-110 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-container transition duration-state-change ease-state-change">
+                <span class="material-symbols-outlined" aria-hidden="true">replay</span>
+                <span class="font-label text-label-lg" data-design-text-token="label-lg">Rejouer une partie</span>
+              </button>
+            </article>
+
+            <!-- GAME OVER OVERLAY -->
+            <article id="overlay-gameover" hidden data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-surface border border-outline rounded-lg p-gutter-xl shadow-xl max-w-md w-full text-center flex flex-col items-center gap-gutter-md">
+              <div class="w-14 h-14 rounded-full bg-error-container text-on-error-container flex items-center justify-center">
+                <span class="material-symbols-outlined" style="font-size: 28px;" aria-hidden="true">heart_broken</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs">
+                <h2 class="font-headline text-headline-lg text-on-surface" data-design-text-token="headline-lg">Partie terminée</h2>
+                <p class="font-body text-body-md text-on-surface-muted" data-design-text-token="body-md">
+                  Plus de vies ! Relancez la balle pour terminer la démolition.
+                </p>
+              </div>
+              <div class="w-full bg-surface-pale border border-outline rounded-md px-gutter-md py-gutter-sm flex items-center justify-between">
+                <span class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Score obtenu</span>
+                <span id="gameover-score" class="font-mono text-mono-metric text-on-surface tabular-nums" data-design-text-token="mono-metric">00 960</span>
+              </div>
+              <button id="btn-retry" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-12 px-gutter-lg py-3 rounded-md bg-gradient-to-b from-primary to-primary-deep text-on-primary shadow-md hover:brightness-110 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary-container transition duration-state-change ease-state-change">
+                <span class="material-symbols-outlined" aria-hidden="true">refresh</span>
+                <span class="font-label text-label-lg" data-design-text-token="label-lg">Réessayer</span>
+              </button>
+            </article>
+
+          </div>
+        </div>
+      </section>
+
+      <!-- Concise Controls & Subtle Demo State Switcher -->
+      <footer class="w-full flex flex-col sm:flex-row items-center justify-between gap-gutter-sm px-gutter-xs">
+        <div class="flex flex-wrap items-center justify-center sm:justify-start gap-gutter-md text-on-surface-muted">
+          <div class="inline-flex items-center gap-gutter-xs">
+            <kbd class="px-gutter-sm py-gutter-xs rounded-sm bg-surface border border-outline font-mono text-mono-tag text-on-surface shadow-sm">←</kbd>
+            <kbd class="px-gutter-sm py-gutter-xs rounded-sm bg-surface border border-outline font-mono text-mono-tag text-on-surface shadow-sm">→</kbd>
+            <span class="font-body text-body-sm" data-design-text-token="body-sm">Déplacer</span>
+          </div>
+          <div class="inline-flex items-center gap-gutter-xs">
+            <kbd class="px-gutter-sm py-gutter-xs rounded-sm bg-surface border border-outline font-mono text-mono-tag text-on-surface shadow-sm">Espace</kbd>
+            <span class="font-body text-body-sm" data-design-text-token="body-sm">Pause</span>
+          </div>
+          <div class="inline-flex items-center gap-gutter-xs">
+            <span class="material-symbols-outlined text-primary" style="font-size: 18px;" aria-hidden="true">touch_app</span>
+            <span class="font-body text-body-sm" data-design-text-token="body-sm">Glisser sur mobile</span>
+          </div>
+        </div>
+
+        <!-- Subtle Segmented State Switcher for Live Demo -->
+        <div class="inline-flex items-center bg-surface border border-outline rounded-full p-gutter-xs gap-gutter-xs" role="group" aria-label="Aperçu des états du jeu">
+          <button type="button" data-state-btn="start" class="px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm bg-primary text-on-primary transition duration-state-change">Accueil</button>
+          <button type="button" data-state-btn="playing" class="px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm text-on-surface-muted hover:text-on-surface transition duration-state-change">En jeu</button>
+          <button type="button" data-state-btn="paused" class="px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm text-on-surface-muted hover:text-on-surface transition duration-state-change">Pause</button>
+          <button type="button" data-state-btn="level" class="px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm text-on-surface-muted hover:text-on-surface transition duration-state-change">Niveau +</button>
+          <button type="button" data-state-btn="win" class="px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm text-on-surface-muted hover:text-on-surface transition duration-state-change">Victoire</button>
+          <button type="button" data-state-btn="gameover" class="px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm text-on-surface-muted hover:text-on-surface transition duration-state-change">Game Over</button>
+        </div>
+      </footer>
+
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const canvas = document.getElementById('game-canvas');
+      const ctx = canvas.getContext('2d');
+      const overlay = document.getElementById('game-overlay');
+      const overlays = {
+        start: document.getElementById('overlay-start'),
+        paused: document.getElementById('overlay-paused'),
+        level: document.getElementById('overlay-level'),
+        levels: document.getElementById('overlay-levels'),
+        win: document.getElementById('overlay-win'),
+        gameover: document.getElementById('overlay-gameover'),
+      };
+
+      const hudScore = document.getElementById('hud-score');
+      const hudLevel = document.getElementById('hud-level');
+      const hudLevelName = document.getElementById('hud-level-name');
+      const hudLives = document.getElementById('hud-lives');
+      const iconSound = document.getElementById('icon-sound');
+      const iconPause = document.getElementById('icon-pause');
+      const btnSound = document.getElementById('btn-sound');
+      const btnPause = document.getElementById('btn-pause');
+
+      let state = 'start';
+      let soundOn = true;
+      let score = 420;
+      let level = 1;
+      let lives = 3;
+      let audioCtx = null;
+
+      function playTone(freq, duration, type = 'sine', vol = 0.06) {
+        if (!soundOn) return;
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + duration);
+        } catch (e) {}
+      }
+
+      const W = canvas.width;
+      const H = canvas.height;
+
+      const paddle = { baseW: 124, w: 124, h: 14, x: (W - 124) / 2, y: H - 36, speed: 8.5, wideTimer: 0 };
+      let balls = [{ x: W / 2, y: H - 54, r: 9, dx: 4.2, dy: -4.2 }];
+      const keys = { left: false, right: false };
+
+      const levelConfigs = {
+        1: {
+          url: 'https://landing-page.demo',
+          name: 'Landing Page',
+          nextName: 'E-commerce',
+          speed: 4.2,
+          rows: [
+            { color: '#004881', hp: 1, tags: ['<header>', '<nav>', '<logo>', '<search>', '<cta>'] },
+            { color: '#0066B3', hp: 1, tags: ['<hero>', '<h1>', '<banner>', '<badge>', '<video>'] },
+            { color: '#00658D', hp: 1, tags: ['<card>', '<grid>', '<modal>', '<form>', '<tabs>'] },
+            { color: '#00885D', hp: 1, tags: ['<button>', '<input>', '<chip>', '<toast>', '<footer>'] },
+          ]
+        },
+        2: {
+          url: 'https://boutique-shop.demo',
+          name: 'E-commerce',
+          nextName: 'SaaS Dashboard',
+          speed: 4.6,
+          rows: [
+            { color: '#004881', hp: 2, tags: ['<topbar>', '<cart>', '<checkout>', '<promo>', '<account>'] },
+            { color: '#0066B3', hp: 1, tags: ['<gallery>', '<price>', '<rating>', '<stock>', '<wishlist>'] },
+            { color: '#00658D', hp: 1, tags: ['<filter>', '<sort>', '<swatch>', '<review>', '<faq>'] },
+            { color: '#00885D', hp: 1, tags: ['<add-cart>', '<coupon>', '<shipping>', '<trust>', '<footer>'] },
+          ]
+        },
+        3: {
+          url: 'https://app-analytics.demo',
+          name: 'SaaS Dashboard',
+          nextName: '',
+          speed: 5.0,
+          rows: [
+            { color: '#004881', hp: 2, tags: ['<sidebar>', '<api-key>', '<webhook>', '<oauth>', '<admin>'] },
+            { color: '#0066B3', hp: 2, tags: ['<chart>', '<kpi>', '<metric>', '<funnel>', '<cohort>'] },
+            { color: '#00658D', hp: 1, tags: ['<table>', '<export>', '<alert>', '<drawer>', '<audit>'] },
+            { color: '#00885D', hp: 1, tags: ['<deploy>', '<status>', '<logs>', '<billing>', '<docs>'] },
+          ]
+        }
+      };
+
+      const powerUpTypes = [
+        { type: 'wide', label: '+Raquette', short: '+W', color: '#0066B3' },
+        { type: 'multi', label: 'x2 Balles', short: 'x2', color: '#00885D' },
+        { type: 'life', label: '+1 Vie', short: '+♥', color: '#B95E19' }
+      ];
+
+      let bricks = [];
+      let particles = [];
+      let popups = [];
+      let capsules = [];
+      let paddleBounce = 0;
+      const demoBall = { x: W * 0.35, y: H * 0.65, r: 9, dx: 3.1, dy: -3.2 };
+
+      function initBricks() {
+        bricks = [];
+        capsules = [];
+        popups = [];
+        const cfg = levelConfigs[level];
+        const cols = 5;
+        const padX = 14;
+        const padY = 12;
+        const marginX = 36;
+        const topY = 34;
+        const bw = (W - marginX * 2 - padX * (cols - 1)) / cols;
+        const bh = 34;
+
+        cfg.rows.forEach((row, r) => {
+          row.tags.forEach((tag, c) => {
+            let power = null;
+            if ((r === 0 && c === 4) || (r === 1 && c === 3) || (r === 2 && c === 2)) {
+              power = powerUpTypes[(r + c) % powerUpTypes.length];
+            }
+            bricks.push({
+              x: marginX + c * (bw + padX),
+              y: topY + r * (bh + padY),
+              w: bw,
+              h: bh,
+              color: row.color,
+              tag: tag,
+              hp: row.hp,
+              maxHp: row.hp,
+              power: power,
+              flash: 0,
+              alive: true
+            });
+          });
+        });
+      }
+
+      function formatScore(val) {
+        return String(val).padStart(5, '0').replace(/(\d{2})(\d{3})/, '$1 $2');
+      }
+
+      function updateHUD() {
+        const cfg = levelConfigs[level];
+        const aliveCount = bricks.filter((b) => b.alive).length;
+        hudScore.textContent = formatScore(score);
+        hudLevel.textContent = '0' + level + '/03';
+        hudLevelName.textContent = cfg.url + ' — ' + aliveCount + ' briques';
+        hudLives.innerHTML = '';
+        for (let i = 0; i < 3; i++) {
+          const span = document.createElement('span');
+          span.className = 'material-symbols-outlined ' + (i < lives ? 'text-primary' : 'text-outline');
+          span.style.fontSize = '20px';
+          if (i < lives) span.style.fontVariationSettings = "'FILL' 1";
+          span.textContent = 'favorite';
+          span.setAttribute('aria-hidden', 'true');
+          hudLives.appendChild(span);
+        }
+      }
+
+      function setState(next) {
+        state = next;
+        Object.keys(overlays).forEach((k) => {
+          overlays[k].hidden = k !== next;
+          if (k === next) {
+            overlays[k].classList.remove('anim-card-pop');
+            void overlays[k].offsetWidth;
+            overlays[k].classList.add('anim-card-pop');
+          }
+        });
+        overlay.hidden = next === 'playing';
+        iconPause.textContent = next === 'paused' ? 'play_arrow' : 'pause';
+
+        document.querySelectorAll('[data-state-btn]').forEach((btn) => {
+          const active = btn.getAttribute('data-state-btn') === next;
+          btn.className = active
+            ? 'px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm bg-primary text-on-primary transition duration-state-change'
+            : 'px-gutter-sm py-gutter-xs rounded-full font-label text-label-sm text-on-surface-muted hover:text-on-surface transition duration-state-change';
+        });
+
+        if (next === 'level') {
+          const cfg = levelConfigs[level];
+          document.getElementById('level-clear-title').textContent = 'Niveau ' + level + ' terminé';
+          document.getElementById('level-clear-desc').innerHTML =
+            'Cap sur le niveau suivant : <strong class="text-on-surface">' + cfg.nextName + '</strong>.';
+        }
+        if (next === 'win') {
+          document.getElementById('win-score').textContent = formatScore(score);
+        }
+        if (next === 'paused') {
+          document.getElementById('pause-summary').textContent = 'Niveau 0' + level + ' · ' + formatScore(score) + ' pts';
+        }
+        if (next === 'gameover') {
+          document.getElementById('gameover-score').textContent = formatScore(score);
+        }
+      }
+
+      function spawnParticles(x, y, color) {
+        for (let i = 0; i < 10; i++) {
+          particles.push({
+            x, y,
+            dx: (Math.random() - 0.5) * 6,
+            dy: (Math.random() - 0.5) * 6,
+            life: 1,
+            color
+          });
+        }
+      }
+
+      function spawnPopup(x, y, text, color) {
+        popups.push({ x, y, text, color: color || '#0066B3', life: 1 });
+      }
+
+      function roundRect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      function draw() {
+        ctx.clearRect(0, 0, W, H);
+
+        // Draw DOM bricks
+        bricks.forEach((b) => {
+          if (!b.alive) return;
+          ctx.save();
+          ctx.shadowColor = 'rgba(0, 102, 179, 0.14)';
+          ctx.shadowBlur = 8;
+          ctx.shadowOffsetY = 3;
+          roundRect(b.x, b.y, b.w, b.h, 8);
+          ctx.fillStyle = b.flash > 0 ? '#00A8E8' : b.color;
+          ctx.fill();
+          ctx.restore();
+          if (b.flash > 0) b.flash--;
+
+          if (b.hp > 1) {
+            ctx.strokeStyle = '#D3E4FF';
+            ctx.lineWidth = 2;
+            roundRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2, 7);
+            ctx.stroke();
+          }
+
+          // Specular top edge
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+          roundRect(b.x + 2, b.y + 2, b.w - 4, 5, 4);
+          ctx.fill();
+
+          // Power-up indicator badge on special bricks
+          if (b.power) {
+            ctx.fillStyle = '#FFFFFF';
+            roundRect(b.x + b.w - 26, b.y + 6, 20, 14, 4);
+            ctx.fill();
+            ctx.fillStyle = b.power.color;
+            ctx.font = '700 9px "Space Mono", monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(b.power.short, b.x + b.w - 16, b.y + 13.5);
+          }
+
+          // Monospace DOM tag
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = '700 13px "Space Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(b.tag, b.x + b.w / 2 - (b.power ? 8 : 0), b.y + b.h / 2 + 1);
+        });
+
+        // Falling power-up capsules
+        capsules.forEach((c) => {
+          ctx.save();
+          ctx.shadowColor = 'rgba(23, 50, 77, 0.18)';
+          ctx.shadowBlur = 6;
+          roundRect(c.x - 36, c.y - 11, 72, 22, 11);
+          ctx.fillStyle = c.color;
+          ctx.fill();
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = '700 10px "Space Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(c.label, c.x, c.y + 0.5);
+          ctx.restore();
+        });
+
+        // Particles
+        particles.forEach((p) => {
+          ctx.globalAlpha = p.life;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+
+        // Floating score popups
+        popups.forEach((pop) => {
+          ctx.save();
+          ctx.globalAlpha = pop.life;
+          ctx.fillStyle = pop.color;
+          ctx.font = '700 14px "Space Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(pop.text, pop.x, pop.y);
+          ctx.restore();
+        });
+
+        // Paddle with bounce offset
+        const py = paddle.y + (paddleBounce > 0 ? 2 : 0);
+        if (paddleBounce > 0) paddleBounce--;
+        const grad = ctx.createLinearGradient(paddle.x, py, paddle.x, py + paddle.h);
+        grad.addColorStop(0, '#0066B3');
+        grad.addColorStop(1, '#004881');
+        ctx.save();
+        ctx.shadowColor = 'rgba(0, 102, 179, 0.28)';
+        ctx.shadowBlur = 10;
+        ctx.shadowOffsetY = 4;
+        roundRect(paddle.x, py, paddle.w, paddle.h, 7);
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.restore();
+
+        // Balls + motion trail
+        const activeBalls = state === 'start' ? [demoBall] : balls;
+        activeBalls.forEach((ball) => {
+          if (ball.trail) {
+            ball.trail.forEach((t, idx) => {
+              ctx.save();
+              ctx.globalAlpha = (idx + 1) / (ball.trail.length + 1) * 0.25;
+              ctx.beginPath();
+              ctx.arc(t.x, t.y, ball.r * 0.75, 0, Math.PI * 2);
+              ctx.fillStyle = '#0066B3';
+              ctx.fill();
+              ctx.restore();
+            });
+          }
+          ctx.save();
+          ctx.shadowColor = 'rgba(23, 50, 77, 0.22)';
+          ctx.shadowBlur = 8;
+          ctx.beginPath();
+          ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+          ctx.fillStyle = '#17324D';
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(ball.x - 2.5, ball.y - 2.5, 2.5, 0, Math.PI * 2);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fill();
+          ctx.restore();
+        });
+      }
+
+      function update() {
+        // Gentle live attract-mode animation behind Start overlay
+        if (state === 'start') {
+          demoBall.x += demoBall.dx;
+          demoBall.y += demoBall.dy;
+          if (demoBall.x - demoBall.r < 12 || demoBall.x + demoBall.r > W - 12) demoBall.dx *= -1;
+          if (demoBall.y - demoBall.r < 210 || demoBall.y + demoBall.r > paddle.y) demoBall.dy *= -1;
+          paddle.x += (demoBall.x - paddle.w / 2 - paddle.x) * 0.08;
+          paddle.x = Math.max(12, Math.min(W - paddle.w - 12, paddle.x));
+        }
+
+        if (state === 'playing') {
+          if (keys.left) paddle.x -= paddle.speed;
+          if (keys.right) paddle.x += paddle.speed;
+          if (paddle.wideTimer > 0) {
+            paddle.wideTimer--;
+            if (paddle.wideTimer === 0) paddle.w = paddle.baseW;
+          }
+          paddle.x = Math.max(12, Math.min(W - paddle.w - 12, paddle.x));
+
+          // Update capsules
+          capsules = capsules.filter((c) => {
+            c.y += 2.6;
+            if (
+              c.y + 11 >= paddle.y &&
+              c.y - 11 <= paddle.y + paddle.h &&
+              c.x >= paddle.x - 20 &&
+              c.x <= paddle.x + paddle.w + 20
+            ) {
+              playTone(660, 0.14, 'triangle', 0.08);
+              spawnPopup(c.x, paddle.y - 12, c.label, c.color);
+              if (c.type === 'wide') {
+                paddle.w = 180;
+                paddle.wideTimer = 480;
+              } else if (c.type === 'multi' && balls.length < 3) {
+                balls.push({ x: paddle.x + paddle.w / 2, y: paddle.y - 14, r: 9, dx: -3.8, dy: -4.4, trail: [] });
+              } else if (c.type === 'life') {
+                lives = Math.min(3, lives + 1);
+                updateHUD();
+              }
+              return false;
+            }
+            return c.y < H + 20;
+          });
+
+          // Update balls
+          for (let i = balls.length - 1; i >= 0; i--) {
+            const ball = balls[i];
+            if (!ball.trail) ball.trail = [];
+            ball.trail.push({ x: ball.x, y: ball.y });
+            if (ball.trail.length > 6) ball.trail.shift();
+
+            ball.x += ball.dx;
+            ball.y += ball.dy;
+
+            if (ball.x - ball.r < 0 || ball.x + ball.r > W) {
+              ball.dx *= -1;
+              playTone(320, 0.05, 'sine', 0.04);
+            }
+            if (ball.y - ball.r < 0) {
+              ball.dy *= -1;
+              playTone(320, 0.05, 'sine', 0.04);
+            }
+
+            if (
+              ball.y + ball.r >= paddle.y &&
+              ball.y - ball.r <= paddle.y + paddle.h &&
+              ball.x >= paddle.x &&
+              ball.x <= paddle.x + paddle.w &&
+              ball.dy > 0
+            ) {
+              const hit = (ball.x - (paddle.x + paddle.w / 2)) / (paddle.w / 2);
+              ball.dx = hit * 5.2;
+              ball.dy = -Math.abs(ball.dy);
+              paddleBounce = 6;
+              playTone(440, 0.06, 'triangle', 0.05);
+            }
+
+            bricks.forEach((b) => {
+              if (!b.alive) return;
+              if (
+                ball.x + ball.r > b.x &&
+                ball.x - ball.r < b.x + b.w &&
+                ball.y + ball.r > b.y &&
+                ball.y - ball.r < b.y + b.h
+              ) {
+                b.hp -= 1;
+                b.flash = 5;
+                ball.dy *= -1;
+                if (b.hp <= 0) {
+                  b.alive = false;
+                  score += 120;
+                  playTone(540, 0.08, 'sine', 0.06);
+                  spawnParticles(b.x + b.w / 2, b.y + b.h / 2, b.color);
+                  spawnPopup(b.x + b.w / 2, b.y + b.h / 2, '+120', b.color);
+                  if (b.power) {
+                    capsules.push({ x: b.x + b.w / 2, y: b.y + b.h / 2, ...b.power });
+                  }
+                } else {
+                  score += 40;
+                  spawnPopup(b.x + b.w / 2, b.y + b.h / 2, '+40', '#0066B3');
+                  playTone(380, 0.06, 'square', 0.04);
+                }
+                updateHUD();
+              }
+            });
+
+            if (ball.y - ball.r > H) {
+              balls.splice(i, 1);
+            }
+          }
+
+          const remaining = bricks.filter((b) => b.alive).length;
+          if (remaining === 0) {
+            playTone(784, 0.22, 'triangle', 0.08);
+            if (level < 3) setState('level');
+            else setState('win');
+          } else if (balls.length === 0) {
+            lives -= 1;
+            playTone(180, 0.2, 'sawtooth', 0.06);
+            updateHUD();
+            if (lives <= 0) {
+              setState('gameover');
+            } else {
+              const spd = levelConfigs[level].speed;
+              balls = [{ x: paddle.x + paddle.w / 2, y: paddle.y - 16, r: 9, dx: spd, dy: -spd, trail: [] }];
+            }
+          }
+        }
+
+        particles = particles.filter((p) => {
+          p.x += p.dx;
+          p.y += p.dy;
+          p.life -= 0.04;
+          return p.life > 0;
+        });
+
+        popups = popups.filter((pop) => {
+          pop.y -= 0.9;
+          pop.life -= 0.03;
+          return pop.life > 0;
+        });
+
+        draw();
+        requestAnimationFrame(update);
+      }
+
+      function resetGame(targetLevel = 1) {
+        score = 0;
+        level = targetLevel;
+        lives = 3;
+        paddle.w = paddle.baseW;
+        paddle.wideTimer = 0;
+        paddle.x = (W - paddle.w) / 2;
+        const spd = levelConfigs[level].speed;
+        balls = [{ x: W / 2, y: H - 54, r: 9, dx: spd, dy: -spd }];
+        initBricks();
+        updateHUD();
+      }
+
+      document.getElementById('btn-start').addEventListener('click', () => {
+        resetGame(level);
+        setState('playing');
+      });
+      document.getElementById('btn-resume').addEventListener('click', () => setState('playing'));
+      document.getElementById('btn-restart-pause').addEventListener('click', () => {
+        resetGame(level);
+        setState('playing');
+      });
+      document.getElementById('btn-next-level').addEventListener('click', () => {
+        level += 1;
+        paddle.w = paddle.baseW;
+        paddle.wideTimer = 0;
+        const spd = levelConfigs[level].speed;
+        balls = [{ x: W / 2, y: H - 54, r: 9, dx: spd, dy: -spd }];
+        initBricks();
+        updateHUD();
+        setState('playing');
+      });
+      document.getElementById('btn-play-again-win').addEventListener('click', () => {
+        resetGame(1);
+        setState('playing');
+      });
+      document.getElementById('btn-retry').addEventListener('click', () => {
+        resetGame(level);
+        setState('playing');
+      });
+
+      document.getElementById('btn-open-levels').addEventListener('click', () => setState('levels'));
+      document.getElementById('btn-pause-levels').addEventListener('click', () => setState('levels'));
+      document.getElementById('btn-close-levels').addEventListener('click', () => setState('start'));
+      document.querySelectorAll('[data-pick-level]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const picked = Number(btn.getAttribute('data-pick-level'));
+          resetGame(picked);
+          setState('playing');
+        });
+      });
+
+      btnPause.addEventListener('click', () => {
+        if (state === 'playing') setState('paused');
+        else if (state === 'paused') setState('playing');
+      });
+
+      btnSound.addEventListener('click', () => {
+        soundOn = !soundOn;
+        btnSound.setAttribute('aria-pressed', String(soundOn));
+        iconSound.textContent = soundOn ? 'volume_up' : 'volume_off';
+      });
+
+      document.querySelectorAll('[data-state-btn]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          setState(btn.getAttribute('data-state-btn'));
+        });
+      });
+
+      canvas.addEventListener('mousemove', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = W / rect.width;
+        paddle.x = (e.clientX - rect.left) * scaleX - paddle.w / 2;
+        paddle.x = Math.max(12, Math.min(W - paddle.w - 12, paddle.x));
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowLeft') keys.left = true;
+        if (e.key === 'ArrowRight') keys.right = true;
+        if (e.key === ' ' || e.key === 'p' || e.key === 'P') {
+          if (state === 'playing') { e.preventDefault(); setState('paused'); }
+          else if (state === 'paused') { e.preventDefault(); setState('playing'); }
+        }
+      });
+      window.addEventListener('keyup', (e) => {
+        if (e.key === 'ArrowLeft') keys.left = false;
+        if (e.key === 'ArrowRight') keys.right = false;
+      });
+
+      initBricks();
+      updateHUD();
+      setState('start');
+      requestAnimationFrame(update);
+    })();
+  </script>
+
+
+</body></html>
